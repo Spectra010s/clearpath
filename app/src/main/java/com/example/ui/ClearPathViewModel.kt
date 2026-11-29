@@ -753,6 +753,7 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
 
         when (intent) {
             is ClearPathIntent.RepeatLast -> voiceCoordinator.repeatLastResponse()
+            is ClearPathIntent.Reconnect -> startLiveAssistSession()
             is ClearPathIntent.StopSpeaking -> voiceCoordinator.stopSpeaking()
             is ClearPathIntent.EndSession -> voiceCoordinator.endSession()
             is ClearPathIntent.AdjustSpeechRate -> {
@@ -2141,7 +2142,7 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
                     } else {
                         voiceCoordinator.startSession(
                             "I can't reach the internet right now. Check your connection and try again. " +
-                                "Using offline voice instead."
+                                "Say retry or reconnect to try again. Using offline voice instead."
                         )
                     }
                 }
@@ -2390,7 +2391,8 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
             advanceVoiceOnboardingTo(VoiceSetupStep.CHOOSE_VOICE)
         } else {
             val prompt = "I can't reach the internet right now. Check your connection and try again. " +
-                "Using offline voice. Welcome to ClearPath, your voice-first assistive companion. " +
+                "Say retry or reconnect to try again. Using offline voice. " +
+                "Welcome to ClearPath, your voice-first assistive companion. " +
                 "Do you consent to granting access to your Camera to describe surroundings and read text, and Location for walking directions?"
             _onboardingState.update {
                 it.copy(

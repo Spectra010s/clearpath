@@ -5,6 +5,7 @@ import com.example.translation.SupportedLanguage
 
 sealed interface ClearPathIntent {
     data object RepeatLast : ClearPathIntent
+    data object Reconnect : ClearPathIntent
     data object StopSpeaking : ClearPathIntent
     data object EndSession : ClearPathIntent
     data class AdjustSpeechRate(val delta: Float) : ClearPathIntent
@@ -35,6 +36,14 @@ object VoiceIntentParser {
         }
         if (lower.startsWith("repeat ") && (lower.contains("answer") || lower.contains("last"))) {
             return ClearPathIntent.RepeatLast
+        }
+
+        if (lower in setOf(
+                "retry", "retry now", "reconnect", "reconnect now", "try again",
+                "connect again", "restart", "restart connection"
+            )
+        ) {
+            return ClearPathIntent.Reconnect
         }
 
         if (lower in setOf("stop talking", "stop speaking", "be quiet", "quiet", "silence", "hush")) {
