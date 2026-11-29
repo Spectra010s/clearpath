@@ -1,27 +1,48 @@
 package com.example.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,20 +51,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.navigation.RoutingProviderMode
 import com.example.settings.ClearPathSettings
+import com.example.ui.theme.AlertCoral
 import com.example.ui.theme.HighContrastSecondaryText
 import com.example.ui.theme.HighContrastText
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.ObsidianSurfaceElevated
+import com.example.ui.theme.ReadyEmerald
 import com.example.ui.theme.RestrainedCyan
 import com.example.ui.theme.WarmAmber
 import com.example.voice.GeminiLiveState
 import com.example.voice.LiveVoiceCatalog
+import com.example.voice.VoicePhase
 import com.example.voice.VoiceUiState
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: ClearPathSettings,
@@ -71,346 +99,340 @@ fun SettingsScreen(
 ) {
     var orsKeyDraft by remember(settings.orsApiKey) { mutableStateOf(settings.orsApiKey) }
     var customUrlDraft by remember(settings.customRoutingBaseUrl) { mutableStateOf(settings.customRoutingBaseUrl) }
+    var advancedRouting by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            SectionHeading("Voice & Feedback Preferences")
-
-            Text(
-                text = "All settings below can also be listed, toggled, or edited by voice (for example: \"What settings are available?\" or \"Turn off vibration\").",
-                style = MaterialTheme.typography.bodyMedium,
-                color = RestrainedCyan
-            )
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
-            border = BorderStroke(1.dp, ObsidianBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Speech Speed: ${"%.1f".format(settings.speechRate)}x",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = WarmAmber,
-                    modifier = Modifier.testTag("speech_rate_label")
-                )
-                Slider(
-                    value = settings.speechRate,
-                    onValueChange = onSpeechRateChange,
-                    valueRange = 0.6f..1.8f,
-                    steps = 5,
-                    modifier = Modifier.testTag("speech_rate_slider")
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { onSpeechRateChange((settings.speechRate - 0.2f).coerceAtLeast(0.6f)) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("slower_button")
-                    ) {
-                        Text("Slower")
-                    }
-                    OutlinedButton(
-                        onClick = { onSpeechRateChange((settings.speechRate + 0.2f).coerceAtMost(1.8f)) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("faster_button")
-                    ) {
-                        Text("Faster")
-                    }
-                    Button(
-                        onClick = onTestVoice,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("test_voice_button")
-                    ) {
-                        Text("Test")
-                    }
-                }
-
-                SettingToggleRow(
-                    title = "Continuous Session Listening",
-                    subtitle = "Automatically listen for follow-up questions after ClearPath finishes speaking.",
-                    checked = settings.continuousConversation,
-                    onCheckedChange = onContinuousConvoChange,
-                    testTag = "continuous_convo_switch"
-                )
-
-                SettingToggleRow(
-                    title = "Haptic Accessibility Cues",
-                    subtitle = "Distinct vibrations when listening starts, stops, processing completes, or turns approach.",
-                    checked = settings.hapticsEnabled,
-                    onCheckedChange = onHapticsChange,
-                    testTag = "haptics_switch"
-                )
-
-                SettingToggleRow(
-                    title = "Scene Watch (Major Change)",
-                    subtitle = "Checks on-device light changes every 9+ seconds while idle.",
-                    checked = settings.sceneWatchEnabled,
-                    onCheckedChange = onSceneWatchChange,
-                    testTag = "settings_scene_watch_switch"
-                )
-
-                SettingToggleRow(
-                    title = "Show Camera Viewfinder",
-                    subtitle = "Visual camera preview on screen (hiding saves battery without disabling voice camera checks).",
-                    checked = settings.showCameraPreview,
-                    onCheckedChange = onShowPreviewChange,
-                    testTag = "settings_show_preview_switch"
-                )
-
-                SettingToggleRow(
-                    title = "Wake-Phrase Mode (\"ClearPath activate\")",
-                    subtitle = "Runs a foreground microphone service with an ongoing notification so you can say \"ClearPath activate\" or \"Hey ClearPath\" hands-free. Android restricts closed-app hardware hotword to pre-installed system apps.",
-                    checked = settings.wakePhraseModeEnabled,
-                    onCheckedChange = onWakePhraseModeChange,
-                    testTag = "wake_phrase_switch"
-                )
-
-                SettingToggleRow(
-                    title = "Auto-Listen When App Opens",
-                    subtitle = "Starts listening automatically when ClearPath opens (ideal with \"Hey Google, open ClearPath\" or Assistant launch).",
-                    checked = settings.autoListenOnOpen,
-                    onCheckedChange = onAutoListenOnOpenChange,
-                    testTag = "auto_listen_on_open_switch"
-                )
-
-                SettingToggleRow(
-                    title = "Prefer On-Device AI (Supported Hardware)",
-                    subtitle = "Attempts Gemini Nano via AICore for single-turn English queries; falls back to Cloud Gemini 3.8 Flash.",
-                    checked = preferOnDevice,
-                    onCheckedChange = onPreferOnDeviceChange,
-                    testTag = "prefer_on_device_switch"
-                )
-            }
-        }
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
-            border = BorderStroke(1.dp, ObsidianBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = "HD ClearPath Live Voice",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = WarmAmber
-                )
-                LiveVoiceCatalog.voices.take(8).forEach { liveVoice ->
+            SettingsSection("Voice") {
+                SettingsSurface {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(
-                            selected = liveVoice.name.equals(settings.preferredLiveVoice, ignoreCase = true),
-                            onClick = { onSelectLiveVoice(liveVoice.name) },
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        SettingsIcon(Icons.Rounded.GraphicEq)
+                        Spacer(Modifier.width(12.dp))
                         Text(
-                            text = liveVoice.spokenLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = HighContrastText
+                            text = "Speech speed",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = HighContrastText,
+                            modifier = Modifier.weight(1f).testTag("speech_rate_label")
+                        )
+                        Text(
+                            text = "${"%.1f".format(settings.speechRate)}x",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = WarmAmber
                         )
                     }
-                }
-            }
-        }
-
-        if (voiceState.availableVoices.isNotEmpty()) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
-                border = BorderStroke(1.dp, ObsidianBorder)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Offline Fallback TTS Voice",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = HighContrastText
+                    Slider(
+                        value = settings.speechRate,
+                        onValueChange = onSpeechRateChange,
+                        valueRange = 0.6f..1.8f,
+                        steps = 5,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("speech_rate_slider")
                     )
-                    voiceState.availableVoices.take(5).forEach { voice ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = voice.name == settings.preferredVoiceName,
-                                onClick = { onSelectVoice(voice.name) },
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = voice.displayLabel,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = HighContrastText
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        SectionHeading("OpenStreetMap Routing Configuration")
-        Card(
-            colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
-            border = BorderStroke(1.dp, ObsidianBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                RoutingProviderMode.entries.forEach { mode ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        RadioButton(
-                            selected = mode == routingMode,
-                            onClick = { onRoutingModeChange(mode) },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("routing_mode_${mode.name.lowercase()}")
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(mode.label, style = MaterialTheme.typography.labelLarge, color = HighContrastText)
-                            Text(mode.policyNote, style = MaterialTheme.typography.bodyMedium, color = HighContrastSecondaryText)
+                        TextButton(
+                            onClick = { onSpeechRateChange((settings.speechRate - 0.2f).coerceAtLeast(0.6f)) },
+                            modifier = Modifier.weight(1f).testTag("slower_button")
+                        ) { Text("Slower", color = HighContrastText) }
+                        TextButton(
+                            onClick = { onSpeechRateChange((settings.speechRate + 0.2f).coerceAtMost(1.8f)) },
+                            modifier = Modifier.weight(1f).testTag("faster_button")
+                        ) { Text("Faster", color = HighContrastText) }
+                        Button(
+                            onClick = onTestVoice,
+                            colors = ButtonDefaults.buttonColors(containerColor = WarmAmber, contentColor = RestrainedCyan),
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("test_voice_button")
+                        ) { Text("Test") }
+                    }
+                    SettingsDivider()
+                    SettingsActionRow(
+                        icon = Icons.Rounded.RecordVoiceOver,
+                        title = "Live voice",
+                        subtitle = settings.preferredLiveVoice,
+                        testTag = "live_voice_cycle",
+                        onClick = {
+                            val voices = LiveVoiceCatalog.voices
+                            val index = voices.indexOfFirst { it.name.equals(settings.preferredLiveVoice, ignoreCase = true) }
+                            onSelectLiveVoice(voices[(index + 1) % voices.size].name)
                         }
+                    )
+                    if (voiceState.availableVoices.isNotEmpty()) {
+                        SettingsDivider()
+                        SettingsActionRow(
+                            icon = Icons.Rounded.Mic,
+                            title = "Offline voice",
+                            subtitle = settings.preferredVoiceName.ifBlank { voiceState.availableVoices.first().displayLabel },
+                            testTag = "offline_voice_cycle",
+                            onClick = {
+                                val voices = voiceState.availableVoices
+                                val index = voices.indexOfFirst { it.name == settings.preferredVoiceName }
+                                onSelectVoice(voices[(index + 1) % voices.size].name)
+                            }
+                        )
                     }
                 }
+            }
 
-                OutlinedTextField(
-                    value = orsKeyDraft,
-                    onValueChange = { orsKeyDraft = it },
-                    label = { Text("OpenRouteService Free API Key (Optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("ors_key_input")
-                )
+            SettingsSection("Feedback") {
+                SettingsSurface {
+                    SettingsToggleRow(
+                        Icons.Rounded.Mic, "Keep listening", "After each reply",
+                        settings.continuousConversation, onContinuousConvoChange, "continuous_convo_switch"
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        Icons.Rounded.VolumeUp, "Haptics", "Vibration cues",
+                        settings.hapticsEnabled, onHapticsChange, "haptics_switch"
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        Icons.Rounded.CameraAlt, "Scene watch", "Light-change alerts",
+                        settings.sceneWatchEnabled, onSceneWatchChange, "settings_scene_watch_switch"
+                    )
+                }
+            }
 
-                OutlinedTextField(
-                    value = customUrlDraft,
-                    onValueChange = { customUrlDraft = it },
-                    label = { Text("Custom Self-Hosted OSRM Base URL (Optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("custom_osrm_input")
-                )
+            SettingsSection("Camera & Listening") {
+                SettingsSurface {
+                    SettingsToggleRow(
+                        Icons.Rounded.Visibility, "Camera preview", "Show viewfinder",
+                        settings.showCameraPreview, onShowPreviewChange, "settings_show_preview_switch"
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        Icons.Rounded.RecordVoiceOver, "Wake phrase", "Say ClearPath activate",
+                        settings.wakePhraseModeEnabled, onWakePhraseModeChange, "wake_phrase_switch"
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        Icons.Rounded.GraphicEq, "Auto-listen", "Start listening on open",
+                        settings.autoListenOnOpen, onAutoListenOnOpenChange, "auto_listen_on_open_switch"
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        Icons.Rounded.AutoAwesome, "On-device AI", "When supported",
+                        preferOnDevice, onPreferOnDeviceChange, "prefer_on_device_switch"
+                    )
+                }
+            }
 
-                Button(
-                    onClick = { onSaveRoutingConfig(orsKeyDraft, customUrlDraft) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .testTag("save_routing_config_button")
-                ) {
-                    Text("Save Routing Settings")
+            SettingsSection("Navigation") {
+                SettingsSurface {
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Public,
+                        title = "Routing provider",
+                        subtitle = routingMode.label,
+                        testTag = "routing_mode_${routingMode.name.lowercase()}",
+                        onClick = {
+                            val modes = RoutingProviderMode.entries
+                            onRoutingModeChange(modes[(modes.indexOf(routingMode) + 1) % modes.size])
+                        }
+                    )
+                    SettingsDivider()
+                    SettingsActionRow(
+                        icon = Icons.Rounded.KeyboardArrowRight,
+                        title = "Advanced routing",
+                        subtitle = if (advancedRouting) "Hide" else "API key and server URL",
+                        testTag = "advanced_routing_button",
+                        onClick = { advancedRouting = !advancedRouting }
+                    )
+                    if (advancedRouting) {
+                        OutlinedTextField(
+                            value = orsKeyDraft,
+                            onValueChange = { orsKeyDraft = it },
+                            label = { Text("OpenRouteService key") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).testTag("ors_key_input")
+                        )
+                        OutlinedTextField(
+                            value = customUrlDraft,
+                            onValueChange = { customUrlDraft = it },
+                            label = { Text("Custom OSRM URL") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).testTag("custom_osrm_input")
+                        )
+                        Button(
+                            onClick = { onSaveRoutingConfig(orsKeyDraft, customUrlDraft) },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 46.dp)
+                                .testTag("save_routing_config_button")
+                        ) { Text("Save") }
+                    }
+                }
+            }
+
+            SettingsSection("Setup") {
+                SettingsSurface {
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Replay,
+                        title = "Re-run setup",
+                        subtitle = null,
+                        testTag = "rerun_onboarding_button",
+                        onClick = onRerunOnboarding
+                    )
                 }
             }
         }
 
-        SectionHeading("Offline vs Online Capabilities & Safety")
-        Card(
-            colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
-            border = BorderStroke(1.dp, RestrainedCyan)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            val active = liveState.isActive || liveState.isConnecting ||
+                voiceState.isSessionActive || voiceState.phase == VoicePhase.SPEAKING ||
+                voiceState.phase == VoicePhase.LISTENING || voiceState.phase == VoicePhase.PROCESSING
+            if (active) {
+                SmallFloatingActionButton(
+                    onClick = onEndSession,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(bottom = 8.dp)
+                        .testTag("end_session_button"),
+                    containerColor = AlertCoral,
+                    contentColor = RestrainedCyan
+                ) {
+                    Icon(Icons.Rounded.Stop, contentDescription = "End session")
+                }
+            }
+            SmallFloatingActionButton(
+                onClick = onPrimaryVoiceTap,
+                modifier = Modifier.testTag("primary_voice_button"),
+                containerColor = if (liveState.isActive) ReadyEmerald else WarmAmber,
+                contentColor = RestrainedCyan
             ) {
-                Text(
-                    text = "Available Offline: ML Kit Latin OCR text reading, device compass heading, haptic cues, and installed offline TTS voices.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = HighContrastText
-                )
-                Text(
-                    text = "Supported Devices Only: Gemini Nano on-device AI via Android AICore (foreground single-turn English/Korean).",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = HighContrastText
-                )
-                Text(
-                    text = "Requires Internet: Gemini 3.8 Flash scene understanding, follow-up chat, Yoruba/Igbo/Hausa/Pidgin translation, and OpenStreetMap pedestrian routing.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = HighContrastText
-                )
-                Text(
-                    text = "Privacy & Wake Phrase: Microphone and camera never record silently in the background. When Wake-Phrase Mode is explicitly turned on, Android requires a visible persistent microphone notification and ClearPath can also be launched via your phone's Assistant gesture.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = RestrainedCyan
+                Icon(
+                    imageVector = if (liveState.isActive) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
+                    contentDescription = "Toggle voice"
                 )
             }
         }
-
-        OutlinedButton(
-            onClick = onRerunOnboarding,
-            border = BorderStroke(1.dp, WarmAmber),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .testTag("rerun_onboarding_button")
-        ) {
-            Text(
-                text = "Re-run First-Time Voice Setup",
-                style = MaterialTheme.typography.labelLarge,
-                color = WarmAmber
-            )
-        }
-        }
-
-        PrimaryVoiceActionButton(
-            voiceState = voiceState,
-            onClick = onPrimaryVoiceTap,
-            onEndSession = onEndSession,
-            liveState = liveState
-        )
     }
 }
 
 @Composable
-private fun SettingToggleRow(
+private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = RestrainedCyan,
+            modifier = Modifier.padding(start = 4.dp)
+        )
+        Column(content = content)
+    }
+}
+
+@Composable
+private fun SettingsSurface(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        color = ObsidianSurface,
+        border = BorderStroke(1.dp, ObsidianBorder),
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+private fun SettingsDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 60.dp)
+            .height(1.dp)
+            .background(ObsidianBorder.copy(alpha = 0.4f))
+    )
+}
+
+@Composable
+private fun SettingsIcon(icon: ImageVector) {
+    Box(
+        modifier = Modifier.size(32.dp).background(ObsidianSurfaceElevated, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = RestrainedCyan, modifier = Modifier.size(16.dp))
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String?,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     testTag: String
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(text = title, style = MaterialTheme.typography.labelLarge, color = HighContrastText)
-            Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = HighContrastSecondaryText)
+        SettingsIcon(icon)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = HighContrastText)
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HighContrastSecondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag(testTag)
+            modifier = Modifier.minimumInteractiveComponentSize().testTag(testTag)
+        )
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String?,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsIcon(icon)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = HighContrastText)
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HighContrastSecondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Icon(
+            Icons.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = HighContrastSecondaryText,
+            modifier = Modifier.size(18.dp)
         )
     }
 }
