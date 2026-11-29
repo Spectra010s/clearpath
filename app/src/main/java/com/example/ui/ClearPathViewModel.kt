@@ -2139,7 +2139,10 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
                     if (!initialUserRequest.isNullOrBlank()) {
                         handleVoiceTranscript(initialUserRequest)
                     } else {
-                        voiceCoordinator.startSession("ClearPath offline voice ready.")
+                        voiceCoordinator.startSession(
+                            "I can't reach the internet right now. Check your connection and try again. " +
+                                "Using offline voice instead."
+                        )
                     }
                 }
             }
@@ -2386,7 +2389,8 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
         if (snap.hasMicrophone && snap.hasCamera && snap.hasLocation) {
             advanceVoiceOnboardingTo(VoiceSetupStep.CHOOSE_VOICE)
         } else {
-            val prompt = "Welcome to ClearPath, your voice-first assistive companion. " +
+            val prompt = "I can't reach the internet right now. Check your connection and try again. " +
+                "Using offline voice. Welcome to ClearPath, your voice-first assistive companion. " +
                 "Do you consent to granting access to your Camera to describe surroundings and read text, and Location for walking directions?"
             _onboardingState.update {
                 it.copy(
