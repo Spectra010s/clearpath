@@ -420,7 +420,17 @@ class GeminiLiveManager(
                                 _decibelBands.value = _decibelBands.value.map { (it * 0.75f).coerceAtLeast(0.05f) }
                             }
                         }
-                        session.sendAudioRealtime(InlineData(chunk, "audio/pcm;rate=16000"))
+                        try {
+                            session.sendAudioRealtime(InlineData(chunk, "audio/pcm;rate=16000"))
+                        } catch (e: Exception) {
+                            // The Live socket can close mid-stream (network loss, App Check
+                            // rejection, session expiry). Never let that crash the app.
+                            Log.w(TAG, "Gemini Live audio send failed; ending mic stream", e)
+                            _state.update {
+                                it.copy(errorMessage = e.localizedMessage ?: "Live audio connection lost.")
+                            }
+                            break
+                        }
                     }
                 }
             }
