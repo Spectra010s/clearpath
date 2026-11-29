@@ -71,7 +71,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -134,6 +136,7 @@ fun AssistScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scrollState = rememberScrollState()
+    var cameraCollapsed by remember { mutableStateOf(false) }
 
     val previewView = remember(context) {
         PreviewView(context).apply {
@@ -287,7 +290,10 @@ fun AssistScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(1f)
+                                .then(
+                                    if (cameraCollapsed) Modifier.height(120.dp)
+                                    else Modifier.aspectRatio(1f)
+                                )
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color.Black)
                                 .semantics {
@@ -375,7 +381,7 @@ fun AssistScreen(
                 }
 
                 IconButton(
-                    onClick = { onTogglePreviewVisible(!settings.showCameraPreview) },
+                    onClick = { cameraCollapsed = !cameraCollapsed },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .offset(y = (-14).dp)
@@ -392,7 +398,7 @@ fun AssistScreen(
                         }
                 ) {
                     Icon(
-                        imageVector = if (settings.showCameraPreview) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        imageVector = if (cameraCollapsed) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
                         contentDescription = null,
                         tint = RestrainedCyan,
                         modifier = Modifier.size(20.dp)
