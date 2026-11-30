@@ -174,60 +174,54 @@ fun AssistScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (liveState.isActive ||
-                liveState.isConnecting ||
-                voiceState.phase == VoicePhase.SPEAKING ||
-                voiceState.phase == VoicePhase.LISTENING
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
+                border = BorderStroke(1.dp, ObsidianBorder)
             ) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
-                    border = BorderStroke(1.dp, ObsidianBorder)
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        MusicDecibelEqualizer(
-                            decibelBands = decibelBands,
-                            audioLevel = audioLevel,
-                            isAiSpeaking = if (liveState.isActive) liveState.isAiSpeaking else voiceState.phase == VoicePhase.SPEAKING,
-                            isUserSpeaking = if (liveState.isActive) (liveState.isUserSpeaking || !liveState.isAiSpeaking) else voiceState.phase == VoicePhase.LISTENING,
-                            isConnecting = liveState.isConnecting,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(104.dp)
-                                .testTag("assist_decibel_visualizer")
-                        )
+                    MusicDecibelEqualizer(
+                        decibelBands = decibelBands,
+                        audioLevel = audioLevel,
+                        isAiSpeaking = if (liveState.isActive) liveState.isAiSpeaking else voiceState.phase == VoicePhase.SPEAKING,
+                        isUserSpeaking = if (liveState.isActive) (liveState.isUserSpeaking || !liveState.isAiSpeaking) else voiceState.phase == VoicePhase.LISTENING,
+                        isConnecting = liveState.isConnecting,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(104.dp)
+                            .testTag("assist_decibel_visualizer")
+                    )
 
+                    Text(
+                        text = assistState.latestAnswer,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = HighContrastText,
+                        modifier = Modifier.testTag("latest_answer_text")
+                    )
+                    assistState.errorMessage?.let { err ->
                         Text(
-                            text = assistState.latestAnswer,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = HighContrastText,
-                            modifier = Modifier.testTag("latest_answer_text")
-                        )
-                        assistState.errorMessage?.let { err ->
-                            Text(
-                                text = err,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = AlertCoral,
-                                modifier = Modifier.testTag("assist_error_text")
-                            )
-                        }
-
-                        Text(
-                            text = if (liveState.isActive) {
-                                "Speak anytime to interrupt"
-                            } else if (liveState.isConnecting) {
-                                "Connecting real-time audio..."
-                            } else {
-                                "Audio active"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = HighContrastSecondaryText
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AlertCoral,
+                            modifier = Modifier.testTag("assist_error_text")
                         )
                     }
+
+                    Text(
+                        text = if (liveState.isActive) {
+                            "Speak anytime to interrupt"
+                        } else if (liveState.isConnecting) {
+                            "Connecting real-time audio..."
+                        } else {
+                            "Audio active"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = HighContrastSecondaryText
+                    )
                 }
             }
 

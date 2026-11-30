@@ -687,7 +687,7 @@ class ClearPathAiRepository {
                     OnDeviceDownloadProgress(
                         bytesDownloaded = 0L,
                         bytesToDownload = totalBytes,
-                        errorMessage = status.exception.message ?: "On-device model download failed."
+                        errorMessage = "On-device model download failed: ${status}".take(180)
                     )
                 )
 
