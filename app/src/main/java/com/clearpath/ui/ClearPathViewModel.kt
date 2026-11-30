@@ -678,6 +678,21 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    /**
+     * Turns on continuous camera capture for a Live session that is already running
+     * (or about to start), without re-triggering session startup or its greeting.
+     */
+    private fun enableCameraSharingForActiveSession() {
+        refreshPermissions()
+        if (!_permissions.value.hasCamera) {
+            pendingLiveCameraAfterPermission = true
+            pendingLiveCameraFullScreen = false
+            return
+        }
+        _isLiveCameraShareActive.value = true
+        cameraController.setLiveStreamEnabled(true)
+    }
+
     fun toggleLiveInterpreterMode() {
         val currentlyInterpreting = geminiLive.state.value.isInterpreterMode
         setLiveInterpreterMode(enabled = !currentlyInterpreting)
@@ -2915,10 +2930,7 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
                 isPlayingShowcase = false
             )
         }
-        voiceCoordinator.speak(
-            "Skipped setup. Using default settings. Tap Listen anytime.",
-            autoListenAfter = false
-        )
+        setLiveCameraShare(enabled = true)
     }
 
     fun completeOnboarding(keepLiveActive: Boolean = false) {
@@ -2938,6 +2950,7 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         if (keepLiveActive && _permissions.value.hasMicrophone) {
+            enableCameraSharingForActiveSession()
             startLiveAssistSession(
                 initialUserRequest = "Setup is complete. Welcome the user briefly in 1 sentence and ask how you can help them first."
             )
