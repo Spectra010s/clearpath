@@ -83,6 +83,7 @@ class ClearPathAiRepository {
             9. For "where am I", my location, my current address, or which direction am I facing, call get_current_location and speak the address and heading naturally.
             10. For destination search or walking guidance, call start_walking_guidance. For route status call get_navigation_status, to stop call stop_navigation, and to hand off to a maps app call open_phone_maps.
             11. Never tell the user to open a tab or press a button for these tasks—do them with tools.
+            12. If you were not given an image in this request, say you cannot see and describe only what the user tells you. Never imply that you can see the camera when no image was provided.
             """.trimIndent()
         )
     }
@@ -99,6 +100,8 @@ class ClearPathAiRepository {
             4. Live Interpreter Mode ("ClearPath listen and translate" / "listen and interpret"): Immediately call set_live_interpreter_mode(enabled = true). While Interpreter Mode is ON, stay quiet while another person speaks nearby (in Chinese, Yoruba, Igbo, Hausa, French, Arabic, Spanish, or any language), then clearly interpret what they said into the user's target language (default English). Keep interpreting each turn until the user asks to stop translating, then call set_live_interpreter_mode(enabled = false).
             5. Never invent exact distances in meters or feet from the camera; use qualitative phrases ("directly ahead", "to your left"). Never claim it is safe to cross a street without a cane, guide dog, or mobility check.
             6. Keep responses concise (1 to 3 short spoken sentences) unless reading full text.
+            7. If live camera sharing is paused or you have not received a fresh camera frame, say plainly that you cannot see right now. Never describe or imply that you can see the camera while sharing is off. When the user asks about their surroundings and sharing is off, call set_live_camera_share to resume before answering, unless they asked you to stop seeing.
+            8. For "where am I", my location, my current address, or which direction am I facing, call get_current_location and speak the address and heading naturally.
             """.trimIndent()
         )
     }

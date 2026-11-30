@@ -648,6 +648,12 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
             _isFullScreenCameraView.value = false
             cameraController.setLiveStreamEnabled(false)
             geminiLive.setCameraStreamingActive(false)
+            if (geminiLive.state.value.isActive) {
+                geminiLive.sendTextTurn(
+                    "Live camera sharing is now paused. Stop treating any earlier frames as current. " +
+                        "If asked about the surroundings, say you cannot see until sharing resumes or a new image is sent."
+                )
+            }
             haptics.onListeningStop()
             return
         }
