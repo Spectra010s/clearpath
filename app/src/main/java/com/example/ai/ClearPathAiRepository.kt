@@ -7,6 +7,9 @@ import com.google.firebase.ai.Chat
 import com.google.firebase.ai.InferenceMode
 import com.google.firebase.ai.OnDeviceConfig
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.ondevice.DownloadStatus
+import com.google.firebase.ai.ondevice.FirebaseAIOnDevice
+import com.google.firebase.ai.ondevice.OnDeviceModelStatus
 import com.google.firebase.ai.type.FunctionDeclaration
 import com.google.firebase.ai.type.FunctionResponsePart
 import com.google.firebase.ai.type.GenerativeBackend
@@ -30,6 +33,29 @@ enum class InferenceOrigin(val badgeLabel: String) {
     ON_DEVICE("On-Device (Gemini Nano)"),
     CLOUD("Cloud (Gemini 3.8 Flash)"),
     OFFLINE_ML_KIT("Offline (ML Kit OCR)")
+}
+
+/** Availability of the Gemini Nano model that AICore manages on this device. */
+enum class OnDeviceModelAvailability {
+    AVAILABLE,
+    DOWNLOADABLE,
+    DOWNLOADING,
+    UNAVAILABLE,
+    UNSUPPORTED
+}
+
+data class OnDeviceDownloadProgress(
+    val bytesDownloaded: Long,
+    val bytesToDownload: Long,
+    val isComplete: Boolean = false,
+    val errorMessage: String? = null
+) {
+    val percent: Int?
+        get() = if (bytesToDownload > 0L) {
+            ((bytesDownloaded.toFloat() / bytesToDownload.toFloat()) * 100f).toInt().coerceIn(0, 100)
+        } else {
+            null
+        }
 }
 
 data class AiStreamChunk(
@@ -330,7 +356,11 @@ class ClearPathAiRepository {
                 maxOutputTokens = 256
             },
             systemInstruction = systemPrompt,
-            onDeviceConfig = OnDeviceConfig(mode = InferenceMode.PREFER_ON_DEVICE)
+            onDeviceConfig = OnDeviceConfig(
+                mode = InferenceMode.PREFER_ON_DEVICE,
+                // On-device responses should stay short; long outputs degrade on Nano.
+                maxOutputTokens = 256
+            )
         )
     }
 
@@ -602,6 +632,67 @@ class ClearPathAiRepository {
             throw IllegalStateException("Image translation timed out. Please try again.", e)
         } catch (e: CancellationException) {
             throw e
+        }
+    }
+
+    /**
+     * Checks whether Gemini Nano is available on this device, still needs downloading,
+     * or is unsupported. Never throws: unsupported devices report [OnDeviceModelAvailability.UNSUPPORTED].
+     */
+    suspend fun checkOnDeviceModelAvailability(): OnDeviceModelAvailability = try {
+        when (FirebaseAIOnDevice.checkStatus()) {
+            OnDeviceModelStatus.AVAILABLE -> OnDeviceModelAvailability.AVAILABLE
+            OnDeviceModelStatus.DOWNLOADABLE -> OnDeviceModelAvailability.DOWNLOADABLE
+            OnDeviceModelStatus.DOWNLOADING -> OnDeviceModelAvailability.DOWNLOADING
+            OnDeviceModelStatus.UNAVAILABLE -> OnDeviceModelAvailability.UNAVAILABLE
+            else -> OnDeviceModelAvailability.UNSUPPORTED
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Log.w(TAG, "Unable to read on-device model status", e)
+        OnDeviceModelAvailability.UNSUPPORTED
+    }
+
+    /**
+     * Starts the one-time Gemini Nano download managed by AICore.
+     * The SDK never downloads implicitly, so the UI must trigger this explicitly.
+     */
+    fun downloadOnDeviceModel(): Flow<OnDeviceDownloadProgress> = flow {
+        val collector = this
+        var totalBytes = 0L
+        FirebaseAIOnDevice.download().collect { status ->
+            when (status) {
+                is DownloadStatus.DownloadStarted -> {
+                    totalBytes = status.bytesToDownload
+                    collector.emit(OnDeviceDownloadProgress(bytesDownloaded = 0L, bytesToDownload = totalBytes))
+                }
+
+                is DownloadStatus.DownloadInProgress -> collector.emit(
+                    OnDeviceDownloadProgress(
+                        bytesDownloaded = status.totalBytesDownloaded,
+                        bytesToDownload = totalBytes
+                    )
+                )
+
+                is DownloadStatus.DownloadCompleted -> collector.emit(
+                    OnDeviceDownloadProgress(
+                        bytesDownloaded = totalBytes,
+                        bytesToDownload = totalBytes,
+                        isComplete = true
+                    )
+                )
+
+                is DownloadStatus.DownloadFailed -> collector.emit(
+                    OnDeviceDownloadProgress(
+                        bytesDownloaded = 0L,
+                        bytesToDownload = totalBytes,
+                        errorMessage = status.exception.message ?: "On-device model download failed."
+                    )
+                )
+
+                else -> Unit
+            }
         }
     }
 }

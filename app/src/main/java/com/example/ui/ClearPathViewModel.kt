@@ -10,6 +10,7 @@ import com.example.ai.ClearPathAiRepository
 import com.example.ai.ClearPathIntent
 import com.example.ai.InferenceOrigin
 import com.example.ai.OfflineSettingEdit
+import com.example.ai.OnDeviceModelAvailability
 import com.example.ai.VoiceIntentParser
 import com.example.camera.CameraController
 import com.example.haptics.AssistiveHaptics
@@ -104,6 +105,15 @@ data class AssistUiState(
     val isWaitingForPermissionResult: Boolean = false
 )
 
+/** Status of the Gemini Nano model managed by AICore, plus any download in flight. */
+data class OnDeviceModelUiState(
+    val availability: OnDeviceModelAvailability = OnDeviceModelAvailability.UNSUPPORTED,
+    val isChecking: Boolean = false,
+    val isDownloading: Boolean = false,
+    val downloadPercent: Int? = null,
+    val message: String? = null
+)
+
 class ClearPathViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
@@ -126,6 +136,9 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _assistState = MutableStateFlow(AssistUiState())
     val assistState: StateFlow<AssistUiState> = _assistState.asStateFlow()
+
+    private val _onDeviceModelState = MutableStateFlow(OnDeviceModelUiState())
+    val onDeviceModelState: StateFlow<OnDeviceModelUiState> = _onDeviceModelState.asStateFlow()
 
     private val _translationState = MutableStateFlow(TranslationUiState())
     val translationState: StateFlow<TranslationUiState> = _translationState.asStateFlow()
@@ -174,6 +187,7 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
     val isFullScreenCameraView: StateFlow<Boolean> = _isFullScreenCameraView.asStateFlow()
 
     private var activeAiJob: Job? = null
+    private var onDeviceDownloadJob: Job? = null
     private var locationUpdatesJob: Job? = null
     private var compassJob: Job? = null
     private var pendingVoiceAfterMicPermission = false
@@ -198,6 +212,7 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
             geminiLive.sendCameraFrame(bitmap, recycleSource = true)
         }
         observePreferences()
+        refreshOnDeviceModelStatus()
         observeVoiceEvents()
         observeGeminiLiveState()
         observeWakePhraseEvents()
@@ -2065,6 +2080,98 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
         _assistState.update { it.copy(preferOnDeviceSingleTurn = enabled) }
         viewModelScope.launch { preferences.setPreferOnDeviceAi(enabled) }
     }
+
+    // --- On-device (Gemini Nano) model management ---
+
+    /** Reads AICore's model status so the settings screen can show a truthful state. */
+    fun refreshOnDeviceModelStatus() {
+        viewModelScope.launch {
+            _onDeviceModelState.update { it.copy(isChecking = true) }
+            val availability = aiRepository.checkOnDeviceModelAvailability()
+            _onDeviceModelState.update {
+                it.copy(
+                    availability = availability,
+                    isChecking = false,
+                    isDownloading = availability == OnDeviceModelAvailability.DOWNLOADING,
+                    message = onDeviceStatusMessage(availability)
+                )
+            }
+        }
+    }
+
+    /**
+     * Starts the one-time Gemini Nano download. The SDK never downloads implicitly,
+     * so without this a Nano 4 phone would silently fall back to cloud inference.
+     */
+    fun downloadOnDeviceModel() {
+        if (onDeviceDownloadJob?.isActive == true) return
+        onDeviceDownloadJob = viewModelScope.launch {
+            _onDeviceModelState.update {
+                it.copy(
+                    isDownloading = true,
+                    downloadPercent = 0,
+                    message = "Downloading the on-device AI model. Keep ClearPath open and stay on Wi-Fi."
+                )
+            }
+            try {
+                var failed = false
+                aiRepository.downloadOnDeviceModel().collect { progress ->
+                    if (progress.errorMessage != null) failed = true
+                    _onDeviceModelState.update {
+                        it.copy(
+                            downloadPercent = progress.percent ?: it.downloadPercent,
+                            isDownloading = !progress.isComplete && !failed,
+                            message = when {
+                                progress.errorMessage != null ->
+                                    "On-device model download failed. Check Wi-Fi and try again."
+                                progress.isComplete -> "On-device AI is ready."
+                                else -> "Downloading the on-device AI model."
+                            }
+                        )
+                    }
+                }
+                val availability = aiRepository.checkOnDeviceModelAvailability()
+                _onDeviceModelState.update {
+                    it.copy(
+                        availability = availability,
+                        isDownloading = false,
+                        downloadPercent = null,
+                        message = onDeviceStatusMessage(availability)
+                    )
+                }
+                if (!failed && availability == OnDeviceModelAvailability.AVAILABLE) {
+                    voiceCoordinator.speak(
+                        "On-device AI is ready. ClearPath can now describe scenes without a connection.",
+                        autoListenAfter = false
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _onDeviceModelState.update {
+                    it.copy(
+                        isDownloading = false,
+                        downloadPercent = null,
+                        message = "On-device model download failed. Check Wi-Fi and try again."
+                    )
+                }
+            }
+        }
+    }
+
+    private fun onDeviceStatusMessage(availability: OnDeviceModelAvailability): String =
+        when (availability) {
+            OnDeviceModelAvailability.AVAILABLE ->
+                "Ready. Scene descriptions run on this device, even offline."
+            OnDeviceModelAvailability.DOWNLOADABLE ->
+                "Not downloaded yet. Download once on Wi-Fi to run without a connection."
+            OnDeviceModelAvailability.DOWNLOADING ->
+                "Download in progress."
+            OnDeviceModelAvailability.UNAVAILABLE ->
+                "This phone does not support Gemini Nano. Cloud AI stays available."
+            OnDeviceModelAvailability.UNSUPPORTED ->
+                "On-device AI status could not be read on this device."
+        }
 
     fun setWakePhraseModeEnabled(enabled: Boolean) {
         refreshPermissions()

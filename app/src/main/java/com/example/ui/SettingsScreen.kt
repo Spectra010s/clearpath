@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ai.OnDeviceModelAvailability
 import com.example.navigation.RoutingProviderMode
 import com.example.settings.ClearPathSettings
 import com.example.ui.theme.AlertCoral
@@ -87,6 +88,9 @@ fun SettingsScreen(
     onWakePhraseModeChange: (Boolean) -> Unit = {},
     onAutoListenOnOpenChange: (Boolean) -> Unit = {},
     onPreferOnDeviceChange: (Boolean) -> Unit,
+    onDeviceModelState: OnDeviceModelUiState = OnDeviceModelUiState(),
+    onRefreshOnDeviceModel: () -> Unit = {},
+    onDownloadOnDeviceModel: () -> Unit = {},
     onSelectLiveVoice: (String) -> Unit = {},
     onSelectVoice: (String) -> Unit,
     onRoutingModeChange: (RoutingProviderMode) -> Unit,
@@ -223,6 +227,14 @@ fun SettingsScreen(
                         Icons.Rounded.AutoAwesome, "On-device AI", "When supported",
                         preferOnDevice, onPreferOnDeviceChange, "prefer_on_device_switch"
                     )
+                    if (preferOnDevice) {
+                        SettingsDivider()
+                        OnDeviceModelRow(
+                            state = onDeviceModelState,
+                            onRefresh = onRefreshOnDeviceModel,
+                            onDownload = onDownloadOnDeviceModel
+                        )
+                    }
                 }
             }
 
@@ -434,5 +446,70 @@ private fun SettingsActionRow(
             tint = HighContrastSecondaryText,
             modifier = Modifier.size(18.dp)
         )
+    }
+}
+
+@Composable
+private fun OnDeviceModelRow(
+    state: OnDeviceModelUiState,
+    onRefresh: () -> Unit,
+    onDownload: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingsIcon(Icons.Rounded.AutoAwesome)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Gemini Nano status",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = HighContrastText
+                )
+                Text(
+                    text = when {
+                        state.isDownloading && state.downloadPercent != null ->
+                            "Downloading ${state.downloadPercent} percent"
+                        state.isDownloading -> "Downloading"
+                        state.isChecking -> "Checking availability"
+                        else -> state.message ?: "Checking availability"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.availability == OnDeviceModelAvailability.AVAILABLE) {
+                        ReadyEmerald
+                    } else {
+                        HighContrastSecondaryText
+                    }
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        when (state.availability) {
+            OnDeviceModelAvailability.DOWNLOADABLE -> Button(
+                onClick = onDownload,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = WarmAmber,
+                    contentColor = RestrainedCyan
+                ),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    .testTag("download_on_device_model_button")
+            ) { Text("Download on Wi-Fi") }
+
+            OnDeviceModelAvailability.DOWNLOADING -> Button(
+                onClick = {},
+                enabled = false,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    .testTag("on_device_model_downloading_button")
+            ) { Text("Downloading") }
+
+            else -> Button(
+                onClick = onRefresh,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ObsidianSurfaceElevated,
+                    contentColor = HighContrastText
+                ),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    .testTag("refresh_on_device_model_button")
+            ) { Text("Refresh status") }
+        }
     }
 }

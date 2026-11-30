@@ -4,7 +4,7 @@ ClearPath is a voice-first, blind-first Android assistive companion powered by J
 
 - **Application ID:** `com.clearpath.assistant`
 - **Gradle:** `9.3.1` (pinned in `gradle/wrapper/gradle-wrapper.properties`)
-- **Android SDK:** `compileSdk 36`, `targetSdk 36`, `minSdk 24`
+- **Android SDK:** `compileSdk 36`, `targetSdk 36`, `minSdk 26` (required by the Firebase AI Logic On-Device SDK)
 
 ---
 
@@ -12,7 +12,26 @@ ClearPath is a voice-first, blind-first Android assistive companion powered by J
 
 1. **JDK 21** (Temurin / Adoptium recommended)
 2. **Android SDK** with Platform 36 and Build-Tools installed (`ANDROID_HOME` or `ANDROID_SDK_ROOT` set, or `sdk.dir=...` in your local `local.properties` — ignored by Git)
-3. **Firebase configuration:** `app/google-services.json` is already included for `com.clearpath.assistant` (using Firebase AI Logic + App Check; no `GEMINI_API_KEY` needed).
+3. **Firebase configuration:** supply `app/google-services.json` for `com.clearpath.assistant` (using Firebase AI Logic + App Check; no `GEMINI_API_KEY` needed). The file is intentionally not committed to Git; place it locally before building, or let CI restore it from the `GOOGLE_SERVICES_JSON_BASE64` repository secret.
+
+---
+
+## Hybrid AI: on-device Gemini Nano
+
+Scene descriptions use Firebase AI Logic hybrid inference with
+`InferenceMode.PREFER_ON_DEVICE`: Gemini Nano runs locally when the device supports it and
+falls back to cloud Gemini otherwise. Every response reports its actual source
+(`On-Device (Gemini Nano)` or `Cloud (Gemini 3.8 Flash)`) in the answer badge.
+
+Gemini Live, tool calling, translation, and multi-turn chat remain **cloud-only** because
+hybrid/on-device inference does not support them.
+
+AICore never downloads the model implicitly. On a supported phone, open
+**Settings -> Camera & Listening -> On-device AI** and tap **Download on Wi-Fi** once
+(the model is roughly 4 GB). The status row reports Ready, Not downloaded, Downloading,
+or Unsupported; after it reaches Ready, scene descriptions work in airplane mode.
+Supported hardware includes Pixel 10/11, Galaxy S25/S26, OnePlus 13/15 and Xiaomi 15/17 —
+see Google's [ML Kit supported device list](https://developers.google.com/ml-kit/genai#prompt-device).
 
 ---
 

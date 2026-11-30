@@ -14,7 +14,7 @@ android {
 
   defaultConfig {
     applicationId = "com.clearpath.assistant"
-    minSdk = 24
+    minSdk = 26
     targetSdk = 36
     versionCode = 1
     versionName = "1.0"
@@ -118,6 +118,9 @@ dependencies {
   // implementation(libs.coil.compose)
   implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
+  // Required for the on-device half of Firebase AI Logic hybrid inference.
+  // Not part of the Firebase BoM yet, so its version is pinned in the catalog.
+  implementation(libs.firebase.ai.ondevice)
   // Uncomment to use Firestore:
   // implementation(libs.firebase.firestore)
 

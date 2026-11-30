@@ -66,6 +66,7 @@ fun ClearPathApp(
     val liveState by viewModel.liveState.collectAsStateWithLifecycle()
     val decibelBands by viewModel.decibelBands.collectAsStateWithLifecycle()
     val assistState by viewModel.assistState.collectAsStateWithLifecycle()
+    val onDeviceModelState by viewModel.onDeviceModelState.collectAsStateWithLifecycle()
     val navigationState by viewModel.navigationState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val onboardingState by viewModel.onboardingState.collectAsStateWithLifecycle()
@@ -341,6 +342,9 @@ fun ClearPathApp(
                         onWakePhraseModeChange = viewModel::setWakePhraseModeEnabled,
                         onAutoListenOnOpenChange = viewModel::setAutoListenOnOpen,
                         onPreferOnDeviceChange = viewModel::setPreferOnDevice,
+                        onDeviceModelState = onDeviceModelState,
+                        onRefreshOnDeviceModel = viewModel::refreshOnDeviceModelStatus,
+                        onDownloadOnDeviceModel = viewModel::downloadOnDeviceModel,
                         onSelectLiveVoice = viewModel::setPreferredLiveVoice,
                         onSelectVoice = viewModel::setPreferredVoiceName,
                         onRoutingModeChange = viewModel::setRoutingProviderMode,
