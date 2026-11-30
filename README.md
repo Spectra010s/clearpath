@@ -40,6 +40,12 @@ Requires JDK 21 and Android SDK 36. Minimum SDK is 26.
 3. Ask the app to read a sign.
 4. In Settings -> On-device AI, show the model status and demonstrate a scene description in airplane mode on a supported phone.
 
+## Built by
+
+- Adeloye Adetayo ([Spectra010s](https://github.com/Spectra010s))
+- Anorak100 ([GitHub](https://github.com/Anorak100))
+- dennis123de ([GitHub](https://github.com/dennis123de))
+
 ## License
 
 Apache-2.0. See `LICENSE`.
