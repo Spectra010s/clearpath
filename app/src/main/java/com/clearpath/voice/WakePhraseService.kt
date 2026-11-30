@@ -105,15 +105,18 @@ class WakePhraseService : Service() {
 
     private fun startForegroundWithNotification() {
         val notification = buildNotification()
+        // Satisfy the foreground-service deadline first with the plain call, then try
+        // to attach the microphone type. A slow typed call must never kill the app.
+        startForeground(NOTIFICATION_ID, notification)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ServiceCompat.startForeground(
-                this,
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+            runCatching {
+                ServiceCompat.startForeground(
+                    this,
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            }.onFailure { e -> Log.w(TAG, "Could not set microphone FGS type", e) }
         }
     }
 
