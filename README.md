@@ -20,8 +20,8 @@ ClearPath is a voice-first, blind-first Android assistive companion powered by J
 
 Scene descriptions use Firebase AI Logic hybrid inference with
 `InferenceMode.PREFER_ON_DEVICE`: Gemini Nano runs locally when the device supports it and
-falls back to cloud Gemini otherwise. Every response reports its actual source
-(`On-Device (Gemini Nano)` or `Cloud (Gemini 3.8 Flash)`) in the answer badge.
+falls back to cloud Gemini otherwise. The actual source is also stored internally in
+`InferenceOrigin` for diagnostics; it is not shown visually because ClearPath is built for blind users.
 
 Gemini Live, tool calling, translation, and multi-turn chat remain **cloud-only** because
 hybrid/on-device inference does not support them.

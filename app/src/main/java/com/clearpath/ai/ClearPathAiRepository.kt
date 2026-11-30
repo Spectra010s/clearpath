@@ -29,10 +29,10 @@ import kotlinx.serialization.json.JsonObject
 private const val TAG = "ClearPathAiRepo"
 private const val CLOUD_MODEL_NAME = "gemini-3.8-flash"
 
-enum class InferenceOrigin(val badgeLabel: String) {
-    ON_DEVICE("On-Device (Gemini Nano)"),
-    CLOUD("Cloud (Gemini 3.8 Flash)"),
-    OFFLINE_ML_KIT("Offline (ML Kit OCR)")
+enum class InferenceOrigin {
+    ON_DEVICE,
+    CLOUD,
+    OFFLINE_ML_KIT
 }
 
 /** Availability of the Gemini Nano model that AICore manages on this device. */

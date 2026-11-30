@@ -284,8 +284,10 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
                     cameraController.setLiveStreamEnabled(true)
                     geminiLive.setCameraStreamingActive(true)
                 } else if (!live.isActive && !live.isConnecting && _isLiveCameraShareActive.value) {
+                    // Preserve the "always share camera" intent across a brief Live-session
+                    // drop; the branch above resumes streaming when the session reconnects.
                     cameraController.setLiveStreamEnabled(false)
-                    _isLiveCameraShareActive.value = false
+                    geminiLive.setCameraStreamingActive(false)
                     _isFullScreenCameraView.value = false
                 }
                 val ob = _onboardingState.value
@@ -351,20 +353,13 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
             beginVoiceOnboarding()
             return
         }
-        val hasMic = _permissions.value.hasMicrophone
-        if ((pendingExternalActivation || prefs.autoListenOnOpen) && hasMic) {
-            pendingExternalActivation = false
-            startLiveAssistSession()
-            return
-        }
         pendingExternalActivation = false
-        val welcome = if (!prefs.hasSpokenWelcome) {
+        if (!prefs.hasSpokenWelcome) {
             viewModelScope.launch { preferences.markWelcomeSpoken() }
-            "Welcome to ClearPath, your voice-first assistive companion. Tap Listen below to start a live hands-free conversation anytime."
-        } else {
-            "ClearPath ready."
         }
-        voiceCoordinator.speak(welcome, autoListenAfter = false)
+        // Camera sharing is on from launch. A blind user should not have to tap a
+        // button or tell the assistant to start seeing before it can help.
+        setLiveCameraShare(enabled = true)
     }
 
     private fun observeVoiceEvents() {

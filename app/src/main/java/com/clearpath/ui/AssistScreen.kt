@@ -580,20 +580,6 @@ fun GeminiLiveCameraOverlay(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledIconButton(
-                    onClick = { onTogglePreviewVisible(!settings.showCameraPreview) },
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = ObsidianBackground.copy(alpha = 0.82f),
-                        contentColor = RestrainedCyan
-                    ),
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = if (settings.showCameraPreview) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        contentDescription = if (settings.showCameraPreview) "Hide visual preview" else "Show visual preview"
-                    )
-                }
-
-                FilledIconButton(
                     onClick = onMinimize,
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = ObsidianBackground.copy(alpha = 0.82f),
