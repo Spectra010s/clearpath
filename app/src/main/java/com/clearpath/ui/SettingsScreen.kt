@@ -307,6 +307,7 @@ fun SettingsScreen(
                 SmallFloatingActionButton(
                     onClick = onEndSession,
                     modifier = Modifier
+                        .size(56.dp)
                         .align(Alignment.TopCenter)
                         .padding(bottom = 8.dp)
                         .testTag("end_session_button"),
@@ -318,13 +319,16 @@ fun SettingsScreen(
             }
             SmallFloatingActionButton(
                 onClick = onPrimaryVoiceTap,
-                modifier = Modifier.testTag("primary_voice_button"),
+                modifier = Modifier
+                    .size(76.dp)
+                    .testTag("primary_voice_button"),
                 containerColor = if (liveState.isActive) ReadyEmerald else WarmAmber,
                 contentColor = RestrainedCyan
             ) {
                 Icon(
                     imageVector = if (liveState.isActive) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
-                    contentDescription = "Toggle voice"
+                    contentDescription = "Toggle voice",
+                    modifier = Modifier.size(34.dp)
                 )
             }
         }

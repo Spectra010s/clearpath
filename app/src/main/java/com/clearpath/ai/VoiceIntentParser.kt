@@ -40,8 +40,20 @@ object VoiceIntentParser {
 
         if (lower in setOf(
                 "retry", "retry now", "reconnect", "reconnect now", "try again",
-                "connect again", "restart", "restart connection"
+                "connect again", "restart", "restart connection",
+                "yes retry", "yes, retry", "yes reconnect", "yes, reconnect",
+                "yes try again", "yes, try again", "yes please", "do it", "go ahead",
+                "sure", "okay retry", "ok reconnect"
             )
+        ) {
+            return ClearPathIntent.Reconnect
+        }
+
+        // A bare "retry" or "yes" with extra words should still work after an error prompt.
+        if ((lower.startsWith("yes ") || lower.startsWith("retry ") || lower.startsWith("reconnect ") ||
+                lower.startsWith("try again")) &&
+            (lower.contains("retry") || lower.contains("reconnect") || lower.contains("try again") ||
+                lower.contains("please") || lower == "yes please")
         ) {
             return ClearPathIntent.Reconnect
         }

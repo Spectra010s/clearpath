@@ -101,9 +101,13 @@ data class AssistUiState(
     val hasSceneContext: Boolean = false,
     val preferOnDeviceSingleTurn: Boolean = false,
     val errorMessage: String? = null,
+    val lastFailedAction: FailedAction? = null,
     val pendingPermissionPrompt: ClearPathPermission? = null,
     val isWaitingForPermissionResult: Boolean = false
 )
+
+/** An action the user can retry by voice after a connection or service failure. */
+enum class FailedAction { LIVE_SESSION, ASSISTANT_REQUEST, SCENE_ANALYSIS, FOLLOW_UP, TRANSLATION, IMAGE_TRANSLATION, NAVIGATION }
 
 /** Status of the Gemini Nano model managed by AICore, plus any download in flight. */
 data class OnDeviceModelUiState(
@@ -187,6 +191,9 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
     val isFullScreenCameraView: StateFlow<Boolean> = _isFullScreenCameraView.asStateFlow()
 
     private var activeAiJob: Job? = null
+    private var _lastAssistantUtterance: String? = null
+    private var _lastSceneQuestion: String? = null
+    private var _lastFollowUpQuestion: String? = null
     private var onDeviceDownloadJob: Job? = null
     private var locationUpdatesJob: Job? = null
     private var compassJob: Job? = null
@@ -778,7 +785,7 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
 
         when (intent) {
             is ClearPathIntent.RepeatLast -> voiceCoordinator.repeatLastResponse()
-            is ClearPathIntent.Reconnect -> startLiveAssistSession()
+            is ClearPathIntent.Reconnect -> retryLastFailedAction()
             is ClearPathIntent.StopSpeaking -> voiceCoordinator.stopSpeaking()
             is ClearPathIntent.EndSession -> voiceCoordinator.endSession()
             is ClearPathIntent.AdjustSpeechRate -> {
@@ -824,11 +831,68 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private fun retryPrompt(failure: String) {
+        voiceCoordinator.speak(
+            "$failure Say retry to try again, or reconnect to restart the connection.",
+            autoListenAfter = true
+        )
+    }
+
+    /** Called when the user says "retry", "try again", or "reconnect" after a failure. */
+    private fun retryLastFailedAction() {
+        when (_assistState.value.lastFailedAction) {
+            FailedAction.LIVE_SESSION, null -> startLiveAssistSession()
+            FailedAction.ASSISTANT_REQUEST -> {
+                val utterance = _lastAssistantUtterance
+                if (utterance.isNullOrBlank()) {
+                    startLiveAssistSession()
+                } else {
+                    runAssistantWithTools(utterance)
+                }
+            }
+            FailedAction.SCENE_ANALYSIS -> {
+                val question = _lastSceneQuestion
+                if (question == null) {
+                    startLiveAssistSession()
+                } else {
+                    describeCurrentScene(question, autoListen = true)
+                }
+            }
+            FailedAction.FOLLOW_UP -> {
+                val question = _lastFollowUpQuestion
+                if (question.isNullOrBlank()) {
+                    startLiveAssistSession()
+                } else {
+                    askFollowUp(question)
+                }
+            }
+            FailedAction.TRANSLATION -> {
+                val text = _translationState.value.inputText
+                if (text.isBlank()) {
+                    startLiveAssistSession()
+                } else {
+                    translateText(text)
+                }
+            }
+            FailedAction.IMAGE_TRANSLATION ->
+                readTextFromCamera(_translationState.value.targetLanguage)
+            FailedAction.NAVIGATION -> {
+                val query = _navigationState.value.destinationQuery
+                if (query.isBlank()) {
+                    checkCurrentLocationAndAnnounce()
+                } else {
+                    searchAndStartNavigation(query)
+                }
+            }
+        }
+    }
+
     private fun runAssistantWithTools(utterance: String) {
+        _lastAssistantUtterance = utterance
         activeAiJob?.cancel()
         activeAiJob = viewModelScope.launch {
             voiceCoordinator.markProcessing("Processing your request...")
-            _assistState.update { it.copy(isProcessingAi = true, errorMessage = null) }
+            _assistState.update { it.copy(isProcessingAi = true, errorMessage = null, lastFailedAction = null) }
             try {
                 val reply = aiRepository.askAssistantWithTools(
                     userMessage = utterance,
@@ -857,8 +921,14 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 val err = e.localizedMessage ?: "Assistant request failed."
                 haptics.onErrorAlert()
-                _assistState.update { it.copy(isProcessingAi = false, errorMessage = err) }
-                voiceCoordinator.speak(err, autoListenAfter = false)
+                _assistState.update {
+                    it.copy(
+                        isProcessingAi = false,
+                        errorMessage = err,
+                        lastFailedAction = FailedAction.ASSISTANT_REQUEST
+                    )
+                }
+                retryPrompt("Assistant request failed. $err")
             }
         }
     }
@@ -1438,6 +1508,7 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun describeCurrentScene(question: String, autoListen: Boolean = false) {
+        _lastSceneQuestion = question
         refreshPermissions()
         if (!_permissions.value.hasCamera) {
             pendingSceneQuestionAfterCamera = question
@@ -1488,8 +1559,14 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: Exception) {
                 val err = e.localizedMessage ?: "Could not analyze the camera view."
                 haptics.onErrorAlert()
-                _assistState.update { it.copy(isProcessingAi = false, errorMessage = err) }
-                voiceCoordinator.speak(err, autoListenAfter = false)
+                _assistState.update {
+                    it.copy(
+                        isProcessingAi = false,
+                        errorMessage = err,
+                        lastFailedAction = FailedAction.SCENE_ANALYSIS
+                    )
+                }
+                retryPrompt("Scene analysis failed. $err")
             } finally {
                 bitmap?.recycle()
             }
@@ -1497,6 +1574,7 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun askFollowUp(question: String) {
+        _lastFollowUpQuestion = question
         activeAiJob?.cancel()
         activeAiJob = viewModelScope.launch {
             voiceCoordinator.markProcessing("Thinking about your follow-up...")
@@ -1517,8 +1595,14 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: Exception) {
                 val err = e.localizedMessage ?: "Follow-up request failed."
                 haptics.onErrorAlert()
-                _assistState.update { it.copy(isProcessingAi = false, errorMessage = err) }
-                voiceCoordinator.speak(err, autoListenAfter = false)
+                _assistState.update {
+                    it.copy(
+                        isProcessingAi = false,
+                        errorMessage = err,
+                        lastFailedAction = FailedAction.FOLLOW_UP
+                    )
+                }
+                retryPrompt("Follow-up failed. $err")
             }
         }
     }
@@ -1597,9 +1681,15 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: Exception) {
                 val err = e.localizedMessage ?: "Could not read text from camera."
                 haptics.onErrorAlert()
-                _assistState.update { it.copy(isProcessingAi = false, errorMessage = err) }
+                _assistState.update {
+                    it.copy(
+                        isProcessingAi = false,
+                        errorMessage = err,
+                        lastFailedAction = FailedAction.IMAGE_TRANSLATION
+                    )
+                }
                 _translationState.update { it.copy(isTranslating = false, errorMessage = err) }
-                voiceCoordinator.speak(err, autoListenAfter = false)
+                retryPrompt("Camera text reading failed. $err")
             } finally {
                 bitmap?.recycle()
             }
@@ -1630,8 +1720,11 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: Exception) {
                 val err = e.localizedMessage ?: "Translation failed."
                 haptics.onErrorAlert()
+                _assistState.update {
+                    it.copy(errorMessage = err, lastFailedAction = FailedAction.TRANSLATION)
+                }
                 _translationState.update { it.copy(isTranslating = false, errorMessage = err) }
-                voiceCoordinator.speak(err, autoListenAfter = false)
+                retryPrompt("Translation failed. $err")
             }
         }
     }
@@ -1737,7 +1830,10 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: Exception) {
                 val err = e.localizedMessage ?: "Unable to determine your GPS location."
                 _navigationState.update { it.copy(isSearching = false, errorMessage = err) }
-                voiceCoordinator.speak(err, autoListenAfter = false)
+                _assistState.update {
+                    it.copy(errorMessage = err, lastFailedAction = FailedAction.NAVIGATION)
+                }
+                retryPrompt("Location lookup failed. $err")
             }
         }
     }
@@ -1786,7 +1882,10 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
                 val err = e.localizedMessage ?: "Could not find a walking route."
                 haptics.onErrorAlert()
                 _navigationState.update { it.copy(isSearching = false, errorMessage = err) }
-                voiceCoordinator.speak(err, autoListenAfter = false)
+                _assistState.update {
+                    it.copy(errorMessage = err, lastFailedAction = FailedAction.NAVIGATION)
+                }
+                retryPrompt("Route search failed. $err")
             }
         }
     }
@@ -1842,7 +1941,10 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
                 val err = e.localizedMessage ?: "Failed to build pedestrian route."
                 haptics.onErrorAlert()
                 _navigationState.update { it.copy(isSearching = false, errorMessage = err) }
-                voiceCoordinator.speak(err, autoListenAfter = false)
+                _assistState.update {
+                    it.copy(errorMessage = err, lastFailedAction = FailedAction.NAVIGATION)
+                }
+                retryPrompt("Route planning failed. $err")
             }
         }
     }
@@ -2252,14 +2354,17 @@ class ClearPathViewModel(application: Application) : AndroidViewModel(applicatio
             onConnectionFailed = { err ->
                 viewModelScope.launch(Dispatchers.Main) {
                     _assistState.update {
-                        it.copy(errorMessage = "Live audio unavailable ($err). Using offline turn-based voice.")
+                        it.copy(
+                            errorMessage = "Live audio unavailable ($err). Using offline turn-based voice.",
+                            lastFailedAction = FailedAction.LIVE_SESSION
+                        )
                     }
                     if (!initialUserRequest.isNullOrBlank()) {
                         handleVoiceTranscript(initialUserRequest)
                     } else {
                         voiceCoordinator.startSession(
-                            "I can't reach the internet right now. Check your connection and try again. " +
-                                "Say retry or reconnect to try again. Using offline voice instead."
+                            "I can't reach the internet right now. Using offline voice instead. " +
+                                "Say retry or reconnect and I'll try the live connection again."
                         )
                     }
                 }

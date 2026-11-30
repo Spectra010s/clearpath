@@ -413,6 +413,7 @@ fun AssistScreen(
                 SmallFloatingActionButton(
                     onClick = onEndSession,
                     modifier = Modifier
+                        .size(56.dp)
                         .align(Alignment.TopCenter)
                         .padding(bottom = 8.dp)
                         .testTag("end_session_button"),
@@ -432,11 +433,13 @@ fun AssistScreen(
             }
             SmallFloatingActionButton(
                 onClick = onPrimaryVoiceTap,
-                modifier = Modifier.testTag("primary_voice_button"),
+                modifier = Modifier
+                    .size(76.dp)
+                    .testTag("primary_voice_button"),
                 containerColor = fabContainer,
                 contentColor = OnWarmAmber
             ) {
-                Icon(fabIcon, contentDescription = "Toggle live voice")
+                Icon(fabIcon, contentDescription = "Toggle live voice", modifier = Modifier.size(34.dp))
             }
         }
     }
