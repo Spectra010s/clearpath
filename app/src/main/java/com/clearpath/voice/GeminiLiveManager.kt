@@ -132,6 +132,7 @@ class GeminiLiveManager(
     private var activeSession: LiveSession? = null
     private var focusRequest: AudioFocusRequest? = null
     private var previousAudioMode: Int = AudioManager.MODE_NORMAL
+    private var previousSpeakerphoneOn: Boolean = false
     private var resumptionHandle: String? = null
     private var activeTools: List<Tool> = emptyList()
     private var activeSystemInstruction: Content? = null
@@ -271,6 +272,12 @@ class GeminiLiveManager(
         }
         _audioLevel.value = 0f
         _decibelBands.value = List(DECIBEL_BAND_COUNT) { 0.06f }
+        if (oldSession != null) {
+            runCatching {
+                audioManager.isSpeakerphoneOn = previousSpeakerphoneOn
+                audioManager.mode = previousAudioMode
+            }
+        }
         _state.update {
             it.copy(
                 isConnecting = false,
@@ -326,7 +333,11 @@ class GeminiLiveManager(
             activeSession = session
 
             previousAudioMode = audioManager.mode
+            previousSpeakerphoneOn = audioManager.isSpeakerphoneOn
             audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+            // ClearPath is for blind users: the loudspeaker must be the default,
+            // otherwise replies are routed to the earpiece like a phone call.
+            audioManager.isSpeakerphoneOn = true
             requestAudioFocus()
 
             val minRecBuf = AudioRecord.getMinBufferSize(
